@@ -97,8 +97,8 @@
             <p>Open World 3D Driving Simulator</p>
             <div class="controls">
                 <p><strong>Driving:</strong> W/S = accelerate/brake · A/D = steer · Q/E = ascend/descend · Shift = boost · Space = drift</p>
-                <p><strong>Elements:</strong> Press 1-5 to attune · F to unleash power</p>
-                <p><strong>Camera:</strong> C = toggle chase/cinematic</p>
+                <p><strong>On foot:</strong> G = enter/exit vehicle · WASD = walk · Shift = run</p>
+                <p><strong>Elements:</strong> Press 1-5 to attune · F to unleash power · C = camera</p>
             </div>
             <button id="start-btn">Start Engine</button>
         </div>
@@ -324,6 +324,52 @@
         scene.add(carGroup);
         carGroup.position.set(0, 0, 0);
 
+        // ===== Player Character (on-foot) =====
+        const playerGroup = new THREE.Group();
+
+        const skinMat = new THREE.MeshPhongMaterial({ color: 0xffcc99 });
+        const shirtMat = new THREE.MeshPhongMaterial({ color: 0x3a6ea5 });
+        const pantsMat = new THREE.MeshPhongMaterial({ color: 0x2a2a3a });
+
+        // Head
+        const headGeom = new THREE.SphereGeometry(0.25, 16, 16);
+        const head = new THREE.Mesh(headGeom, skinMat);
+        head.position.y = 1.7;
+        head.castShadow = true;
+        playerGroup.add(head);
+
+        // Torso
+        const torsoGeom = new THREE.BoxGeometry(0.5, 0.7, 0.3);
+        const torso = new THREE.Mesh(torsoGeom, shirtMat);
+        torso.position.y = 1.1;
+        torso.castShadow = true;
+        playerGroup.add(torso);
+
+        // Arms
+        const armGeom = new THREE.BoxGeometry(0.15, 0.6, 0.15);
+        const armL = new THREE.Mesh(armGeom, skinMat);
+        armL.position.set(-0.35, 1.1, 0);
+        armL.castShadow = true;
+        playerGroup.add(armL);
+        const armR = new THREE.Mesh(armGeom, skinMat);
+        armR.position.set(0.35, 1.1, 0);
+        armR.castShadow = true;
+        playerGroup.add(armR);
+
+        // Legs
+        const legGeom = new THREE.BoxGeometry(0.18, 0.7, 0.18);
+        const legL = new THREE.Mesh(legGeom, pantsMat);
+        legL.position.set(-0.13, 0.35, 0);
+        legL.castShadow = true;
+        playerGroup.add(legL);
+        const legR = new THREE.Mesh(legGeom, pantsMat);
+        legR.position.set(0.13, 0.35, 0);
+        legR.castShadow = true;
+        playerGroup.add(legR);
+
+        playerGroup.visible = false;
+        scene.add(playerGroup);
+
         // ===== Car State =====
         const car = {
             speed: 0,
@@ -335,6 +381,15 @@
             altitude: 0,
             drifting: false,
             cameraMode: 0 // 0=chase, 1=cinematic, 2=hood
+        };
+
+        // ===== Player State =====
+        const player = {
+            angle: 0,
+            speed: 0,
+            maxSpeed: 8,
+            inVehicle: true,
+            walkPhase: 0
         };
 
         // ===== Elements =====
@@ -358,6 +413,8 @@
         const keys = {};
         window.addEventListener('keydown', e => {
             keys[e.code] = true;
+            if (e.code === 'KeyG') toggleVehicle();
+            if (!player.inVehicle) return;
             if (e.code === 'Digit1') selectElement('fire');
             if (e.code === 'Digit2') selectElement('water');
             if (e.code === 'Digit3') selectElement('earth');
@@ -368,6 +425,28 @@
             if (e.code === 'KeyC') car.cameraMode = (car.cameraMode + 1) % 3;
         });
         window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+        function toggleVehicle() {
+            if (player.inVehicle) {
+                // Exit vehicle
+                if (car.speed > 5) return; // must be slow
+                player.inVehicle = false;
+                playerGroup.visible = true;
+                playerGroup.position.copy(carGroup.position);
+                playerGroup.position.x += 3;
+                playerGroup.position.y = 0;
+                player.angle = car.angle;
+                car.speed = 0;
+            } else {
+                // Enter vehicle
+                const dist = playerGroup.position.distanceTo(carGroup.position);
+                if (dist < 5) {
+                    player.inVehicle = true;
+                    playerGroup.visible = false;
+                    car.angle = player.angle;
+                }
+            }
+        }
 
         document.querySelectorAll('.element-slot').forEach(slot => {
             slot.addEventListener('click', () => selectElement(slot.dataset.element));
@@ -534,6 +613,52 @@
         function update(delta) {
             game.time += delta;
 
+            if (player.inVehicle) {
+                updateDriving(delta);
+            } else {
+                updateOnFoot(delta);
+            }
+
+            // Particles (shared)
+            game.particles = game.particles.filter(p => {
+                p.mesh.position.x += p.vx * delta;
+                p.mesh.position.y += p.vy * delta;
+                p.mesh.position.z += p.vz * delta;
+                if (p.type === 'fire') p.vy -= 20 * delta;
+                if (p.type === 'earth') p.vy -= 30 * delta;
+                if (p.type === 'water') p.vy -= 15 * delta;
+                p.life -= delta * 0.7;
+                p.mesh.material.opacity = p.life;
+                p.mesh.scale.setScalar(Math.max(0.01, p.life));
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    p.mesh.geometry.dispose();
+                    p.mesh.material.dispose();
+                    return false;
+                }
+                return true;
+            });
+
+            // Day/night (shared)
+            updateDayNight(delta);
+
+            // HUD
+            if (player.inVehicle) {
+                document.getElementById('speed').textContent = Math.round(car.speed * 3.6);
+                document.getElementById('altitude').textContent = car.altitude.toFixed(1);
+                document.getElementById('boost').textContent = Math.round(car.boost);
+            } else {
+                document.getElementById('speed').textContent = 'ON FOOT';
+                document.getElementById('altitude').textContent = '—';
+                document.getElementById('boost').textContent = '—';
+            }
+            document.getElementById('energy').textContent = Math.round(car.energy);
+
+            // Minimap
+            drawMinimap();
+        }
+
+        function updateDriving(delta) {
             // Acceleration
             const accel = 40;
             if (keys['KeyW']) car.speed += accel * delta;
@@ -584,42 +709,73 @@
 
             // Energy regen
             car.energy = Math.min(100, car.energy + 18 * delta);
+        }
 
-            // Particles
-            game.particles = game.particles.filter(p => {
-                p.mesh.position.x += p.vx * delta;
-                p.mesh.position.y += p.vy * delta;
-                p.mesh.position.z += p.vz * delta;
-                if (p.type === 'fire') p.vy -= 20 * delta;
-                if (p.type === 'earth') p.vy -= 30 * delta;
-                if (p.type === 'water') p.vy -= 15 * delta;
-                p.life -= delta * 0.7;
-                p.mesh.material.opacity = p.life;
-                p.mesh.scale.setScalar(Math.max(0.01, p.life));
-                if (p.life <= 0) {
-                    scene.remove(p.mesh);
-                    p.mesh.geometry.dispose();
-                    p.mesh.material.dispose();
-                    return false;
-                }
-                return true;
-            });
+        function updateOnFoot(delta) {
+            const walkSpeed = 6;
+            const runSpeed = 12;
+            const speed = keys['ShiftLeft'] ? runSpeed : walkSpeed;
 
-            // Day/night
-            updateDayNight(delta);
+            // Movement relative to player angle
+            let moveX = 0, moveZ = 0;
+            if (keys['KeyW']) moveZ += 1;
+            if (keys['KeyS']) moveZ -= 1;
+            if (keys['KeyA']) moveX -= 1;
+            if (keys['KeyD']) moveX += 1;
 
-            // HUD
-            document.getElementById('speed').textContent = Math.round(car.speed * 3.6);
-            document.getElementById('altitude').textContent = car.altitude.toFixed(1);
-            document.getElementById('boost').textContent = Math.round(car.boost);
-            document.getElementById('energy').textContent = Math.round(car.energy);
+            if (moveX !== 0 || moveZ !== 0) {
+                const len = Math.sqrt(moveX * moveX + moveZ * moveZ);
+                moveX /= len;
+                moveZ /= len;
 
-            // Minimap
-            drawMinimap();
+                // Rotate movement by player angle
+                const cos = Math.cos(player.angle);
+                const sin = Math.sin(player.angle);
+                const worldX = moveX * cos - moveZ * sin;
+                const worldZ = moveX * sin + moveZ * cos;
+
+                playerGroup.position.x += worldX * speed * delta;
+                playerGroup.position.z += worldZ * speed * delta;
+                playerGroup.position.y = 0;
+
+                // Walk animation
+                player.walkPhase += delta * speed * 2;
+                const swing = Math.sin(player.walkPhase) * 0.5;
+                legL.rotation.x = swing;
+                legR.rotation.x = -swing;
+                armL.rotation.x = -swing;
+                armR.rotation.x = swing;
+            } else {
+                // Idle - reset limbs
+                legL.rotation.x *= 0.9;
+                legR.rotation.x *= 0.9;
+                armL.rotation.x *= 0.9;
+                armR.rotation.x *= 0.9;
+            }
+
+            // Face movement direction
+            if (moveX !== 0 || moveZ !== 0) {
+                playerGroup.rotation.y = player.angle;
+            }
+
+            // City bounds
+            const bound = CITY_SIZE - 10;
+            playerGroup.position.x = Math.max(-bound, Math.min(bound, playerGroup.position.x));
+            playerGroup.position.z = Math.max(-bound, Math.min(bound, playerGroup.position.z));
         }
 
         // ===== Camera =====
         function updateCamera(delta) {
+            if (!player.inVehicle) {
+                // Third-person follow camera for on-foot
+                const offset = new THREE.Vector3(0, 3, -6);
+                offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), player.angle);
+                const desired = playerGroup.position.clone().add(offset);
+                camera.position.lerp(desired, 0.1);
+                camera.lookAt(playerGroup.position.x, playerGroup.position.y + 1.2, playerGroup.position.z);
+                return;
+            }
+
             const carPos = carGroup.position;
             const carRot = carGroup.rotation.y;
 
@@ -655,8 +811,6 @@
             mmCtx.fillRect(0, 0, 150, 150);
 
             const scale = 150 / (CITY_SIZE * 2);
-            const carX = carGroup.position.x;
-            const carZ = carGroup.position.z;
 
             // Roads
             mmCtx.strokeStyle = '#444';
@@ -680,17 +834,28 @@
                 mmCtx.fillRect(bx - b.width * scale / 2, bz - b.depth * scale / 2, b.width * scale, b.depth * scale);
             });
 
-            // Car
+            // Player/Car marker
+            const markerX = player.inVehicle ? carGroup.position.x : playerGroup.position.x;
+            const markerZ = player.inVehicle ? carGroup.position.z : playerGroup.position.z;
+            const markerAngle = player.inVehicle ? car.angle : player.angle;
+
             mmCtx.save();
-            mmCtx.translate(75 + carX * scale, 75 + carZ * scale);
-            mmCtx.rotate(-car.angle);
-            mmCtx.fillStyle = car.element ? '#' + ELEMENTS[car.element].color.toString(16).padStart(6, '0') : '#e74c3c';
-            mmCtx.beginPath();
-            mmCtx.moveTo(0, -6);
-            mmCtx.lineTo(-4, 4);
-            mmCtx.lineTo(4, 4);
-            mmCtx.closePath();
-            mmCtx.fill();
+            mmCtx.translate(75 + markerX * scale, 75 + markerZ * scale);
+            mmCtx.rotate(-markerAngle);
+            if (player.inVehicle) {
+                mmCtx.fillStyle = car.element ? '#' + ELEMENTS[car.element].color.toString(16).padStart(6, '0') : '#e74c3c';
+                mmCtx.beginPath();
+                mmCtx.moveTo(0, -6);
+                mmCtx.lineTo(-4, 4);
+                mmCtx.lineTo(4, 4);
+                mmCtx.closePath();
+                mmCtx.fill();
+            } else {
+                mmCtx.fillStyle = '#4ecdc4';
+                mmCtx.beginPath();
+                mmCtx.arc(0, 0, 4, 0, Math.PI * 2);
+                mmCtx.fill();
+            }
             mmCtx.restore();
         }
 
