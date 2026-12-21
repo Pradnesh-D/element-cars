@@ -1,43 +1,50 @@
-# Elemental Cars — 5D Edition
+# Elemental Cars — Open World 3D
 
-A browser-based 5D car racing game with elemental powers. Built with HTML5 Canvas and vanilla JavaScript — no dependencies.
+A GTA-inspired open-world 3D driving game with elemental powers. Built with Three.js (WebGL) — single HTML file, no build step.
 
 ## Play
 
-Open `index.html` in any modern browser. No build step, no server required.
+Open `index.html` in any modern browser with WebGL support (Chrome, Firefox, Edge).
 
-## 5D Movement
+## Features
 
-The car has 5 degrees of freedom:
+- **Open-world city** — procedurally generated grid city with roads, buildings, and windows
+- **Free-roam driving** — drive anywhere in the city
+- **Day/night cycle** — dynamic lighting, sky colors, building lights at night
+- **3 camera modes** — chase, cinematic, hood (`C` to toggle)
+- **Minimap** — real-time city map with your position
+- **Building collisions** — crash into buildings
+- **5D movement** — accelerate, steer, ascend/descend, boost, drift
+- **5 elemental powers** — fire, water, earth, air, lightning
+
+## Controls
 
 | Control | Action |
 |---------|--------|
-| `W` / `S` | Forward / reverse thrust |
-| `A` / `D` | Steer left / right |
-| `Q` / `E` | Shift Z-dimension (depth plane) |
+| `W` / `S` | Accelerate / brake |
+| `A` / `D` | Steer |
+| `Q` / `E` | Ascend / descend |
 | `Shift` | Boost |
-| `Space` | Toggle barrel roll rotation |
-
-The Z-dimension changes your car's scale, the color of the environment, and how steering responds.
+| `Space` | Toggle drift |
+| `C` | Cycle camera mode |
+| `1`–`5` | Attune to element |
+| `F` | Unleash elemental power |
 
 ## Elemental Powers
 
-Press `1`–`5` to attune your car to an element, then `F` to unleash its power. Each power costs energy (regenerates over time).
+| Key | Element | Effect |
+|-----|---------|--------|
+| `1` | 🔥 Fire | Speed burst + flame particles |
+| `2` | 💧 Water | Restores boost meter |
+| `3` | 🪨 Earth | Slams car to ground |
+| `4` | 💨 Air | Gain altitude + max speed |
+| `5` | ⚡ Lightning | Overcharge speed |
 
-| Key | Element | Power |
-|-----|---------|-------|
-| `1` | 🔥 Fire | Inferno — speed burst + flame trail |
-| `2` | 💧 Water | Tidal — restores boost meter |
-| `3` | 🪨 Earth | Quake — pushes obstacles away |
-| `4` | 💨 Air | Gust — max speed + phase shift |
-| `5` | ⚡ Lightning | Storm — clears obstacles, speed boost |
+## Tech
 
-## Controls Summary
-
-- **Steer:** `A` / `D`
-- **Thrust:** `W` / `S`
-- **Z-shift:** `Q` / `E`
-- **Boost:** `Shift`
-- **Rotate:** `Space`
-- **Select element:** `1`–`5` or click the element bar
-- **Unleash power:** `F`
+- Three.js r128 via CDN
+- WebGL renderer with shadows
+- Custom sky shader with day/night cycle
+- Procedural city generation
+- 3D particle system
+- Canvas-based minimap

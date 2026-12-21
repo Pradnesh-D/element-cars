@@ -3,203 +3,355 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Elemental Cars — 5D Edition</title>
+    <title>Elemental Cars — Open World</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            background: #0a0a0f;
-            color: #fff;
-            font-family: 'Segoe UI', system-ui, sans-serif;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-        }
-        #game-container {
-            position: relative;
-            border: 2px solid #333;
-            border-radius: 8px;
-            overflow: hidden;
-            box-shadow: 0 0 40px rgba(0,0,0,0.8);
-        }
-        canvas {
-            display: block;
-            background: #1a1a2e;
-        }
+        body { background: #000; color: #fff; font-family: 'Segoe UI', system-ui, sans-serif; overflow: hidden; }
+        #game-container { position: relative; width: 100vw; height: 100vh; }
+        canvas { display: block; }
         #hud {
-            position: absolute;
-            top: 10px;
-            left: 10px;
-            right: 10px;
-            display: flex;
-            justify-content: space-between;
-            pointer-events: none;
-            font-size: 14px;
+            position: absolute; top: 10px; left: 10px; right: 10px;
+            display: flex; justify-content: space-between;
+            pointer-events: none; font-size: 14px; z-index: 10;
         }
         .hud-panel {
-            background: rgba(0,0,0,0.7);
-            padding: 8px 12px;
-            border-radius: 6px;
-            border: 1px solid #444;
+            background: rgba(0,0,0,0.7); padding: 8px 12px;
+            border-radius: 6px; border: 1px solid #444;
         }
         #element-bar {
-            position: absolute;
-            bottom: 10px;
-            left: 50%;
-            transform: translateX(-50%);
-            display: flex;
-            gap: 8px;
+            position: absolute; bottom: 20px; left: 50%;
+            transform: translateX(-50%); display: flex; gap: 8px; z-index: 10;
         }
         .element-slot {
-            width: 60px;
-            height: 60px;
-            border: 2px solid #444;
-            border-radius: 8px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            background: rgba(0,0,0,0.7);
-            transition: all 0.2s;
-            font-size: 10px;
+            width: 60px; height: 60px; border: 2px solid #444; border-radius: 8px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; background: rgba(0,0,0,0.7); transition: all 0.2s; font-size: 10px;
         }
         .element-slot.active {
-            border-color: #fff;
-            transform: scale(1.1);
-            box-shadow: 0 0 15px currentColor;
+            border-color: #fff; transform: scale(1.1); box-shadow: 0 0 15px currentColor;
         }
         .element-slot .icon { font-size: 24px; }
         .element-slot .name { margin-top: 2px; font-weight: bold; }
         .element-slot .key { color: #888; font-size: 9px; }
         #title-screen {
-            position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(0,0,0,0.9);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            z-index: 100;
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.95); display: flex; flex-direction: column;
+            align-items: center; justify-content: center; z-index: 100;
         }
         #title-screen h1 {
-            font-size: 48px;
+            font-size: 56px;
             background: linear-gradient(45deg, #ff6b6b, #4ecdc4, #45b7d1, #96ceb4, #ffeaa7);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            margin-bottom: 20px;
-            text-align: center;
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            margin-bottom: 20px; text-align: center;
         }
         #title-screen p { color: #aaa; margin: 5px 0; text-align: center; }
-        #title-screen .controls { margin-top: 30px; font-size: 14px; color: #888; }
+        #title-screen .controls { margin-top: 30px; font-size: 14px; color: #888; line-height: 1.8; }
         #start-btn {
-            margin-top: 30px;
-            padding: 15px 40px;
-            font-size: 20px;
+            margin-top: 30px; padding: 15px 40px; font-size: 20px;
             background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
-            border: none;
-            border-radius: 8px;
-            color: #fff;
-            cursor: pointer;
-            font-weight: bold;
+            border: none; border-radius: 8px; color: #fff; cursor: pointer; font-weight: bold;
         }
         #start-btn:hover { transform: scale(1.05); }
         .hidden { display: none !important; }
+        #minimap {
+            position: absolute; bottom: 20px; right: 20px;
+            width: 150px; height: 150px; border: 2px solid #444;
+            border-radius: 8px; background: rgba(0,0,0,0.7); z-index: 10;
+        }
     </style>
 </head>
 <body>
     <div id="game-container">
-        <canvas id="game" width="900" height="600"></canvas>
         <div id="hud">
             <div class="hud-panel">
                 <div>Speed: <span id="speed">0</span> km/h</div>
-                <div>Dim Z: <span id="dimz">0.0</span></div>
+                <div>Altitude: <span id="altitude">0.0</span></div>
                 <div>Boost: <span id="boost">100</span>%</div>
             </div>
             <div class="hud-panel">
                 <div>Element: <span id="current-element">None</span></div>
                 <div>Energy: <span id="energy">100</span>%</div>
+                <div>Time: <span id="clock">12:00</span></div>
             </div>
         </div>
+        <canvas id="minimap" width="150" height="150"></canvas>
         <div id="element-bar">
             <div class="element-slot" data-element="fire" style="color:#ff6b6b">
-                <span class="icon">🔥</span>
-                <span class="name">Fire</span>
-                <span class="key">[1]</span>
+                <span class="icon">🔥</span><span class="name">Fire</span><span class="key">[1]</span>
             </div>
             <div class="element-slot" data-element="water" style="color:#4ecdc4">
-                <span class="icon">💧</span>
-                <span class="name">Water</span>
-                <span class="key">[2]</span>
+                <span class="icon">💧</span><span class="name">Water</span><span class="key">[2]</span>
             </div>
             <div class="element-slot" data-element="earth" style="color:#96ceb4">
-                <span class="icon">🪨</span>
-                <span class="name">Earth</span>
-                <span class="key">[3]</span>
+                <span class="icon">🪨</span><span class="name">Earth</span><span class="key">[3]</span>
             </div>
             <div class="element-slot" data-element="air" style="color:#a8e6cf">
-                <span class="icon">💨</span>
-                <span class="name">Air</span>
-                <span class="key">[4]</span>
+                <span class="icon">💨</span><span class="name">Air</span><span class="key">[4]</span>
             </div>
             <div class="element-slot" data-element="lightning" style="color:#ffeaa7">
-                <span class="icon">⚡</span>
-                <span class="name">Lightning</span>
-                <span class="key">[5]</span>
+                <span class="icon">⚡</span><span class="name">Lightning</span><span class="key">[5]</span>
             </div>
         </div>
         <div id="title-screen">
             <h1>⚡ Elemental Cars ⚡</h1>
-            <p>5D Racing with Elemental Powers</p>
+            <p>Open World 3D Driving Simulator</p>
             <div class="controls">
-                <p><strong>Movement (5D):</strong> W/S = forward/back · A/D = steer · Q/E = shift Z-dimension · Shift = boost · Space = rotate</p>
+                <p><strong>Driving:</strong> W/S = accelerate/brake · A/D = steer · Q/E = ascend/descend · Shift = boost · Space = drift</p>
                 <p><strong>Elements:</strong> Press 1-5 to attune · F to unleash power</p>
+                <p><strong>Camera:</strong> C = toggle chase/cinematic</p>
             </div>
             <button id="start-btn">Start Engine</button>
         </div>
     </div>
 
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
     <script>
-        const canvas = document.getElementById('game');
-        const ctx = canvas.getContext('2d');
-        const W = canvas.width;
-        const H = canvas.height;
+        // ===== Three.js Setup =====
+        const container = document.getElementById('game-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.Fog(0x87ceeb, 100, 500);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 2000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        // ===== Lighting =====
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+        scene.add(ambientLight);
+
+        const sunLight = new THREE.DirectionalLight(0xffffee, 1);
+        sunLight.position.set(100, 200, 100);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 0.5;
+        sunLight.shadow.camera.far = 500;
+        sunLight.shadow.camera.left = -150;
+        sunLight.shadow.camera.right = 150;
+        sunLight.shadow.camera.top = 150;
+        sunLight.shadow.camera.bottom = -150;
+        scene.add(sunLight);
+
+        // ===== Sky =====
+        const skyGeometry = new THREE.SphereGeometry(800, 32, 15);
+        const skyMaterial = new THREE.ShaderMaterial({
+            uniforms: {
+                topColor: { value: new THREE.Color(0x0077ff) },
+                bottomColor: { value: new THREE.Color(0x87ceeb) },
+                offset: { value: 33 },
+                exponent: { value: 0.6 }
+            },
+            vertexShader: `
+                varying vec3 vWorldPosition;
+                void main() {
+                    vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+                    vWorldPosition = worldPosition.xyz;
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                }
+            `,
+            fragmentShader: `
+                uniform vec3 topColor;
+                uniform vec3 bottomColor;
+                uniform float offset;
+                uniform float exponent;
+                varying vec3 vWorldPosition;
+                void main() {
+                    float h = normalize(vWorldPosition + offset).y;
+                    gl_FragColor = vec4(mix(bottomColor, topColor, max(pow(max(h, 0.0), exponent), 0.0)), 1.0);
+                }
+            `,
+            side: THREE.BackSide
+        });
+        const sky = new THREE.Mesh(skyGeometry, skyMaterial);
+        scene.add(sky);
+
+        // ===== Ground =====
+        const groundGeometry = new THREE.PlaneGeometry(2000, 2000);
+        const groundMaterial = new THREE.MeshLambertMaterial({ color: 0x3a5a3a });
+        const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -0.5;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // ===== City Grid =====
+        const CITY_SIZE = 400;
+        const BLOCK_SIZE = 40;
+        const ROAD_WIDTH = 12;
+        const buildings = [];
+
+        function createCity() {
+            const roadMat = new THREE.MeshLambertMaterial({ color: 0x2a2a2a });
+            const lineMat = new THREE.MeshBasicMaterial({ color: 0xffff00 });
+            const buildingMats = [
+                new THREE.MeshLambertMaterial({ color: 0x8a7a6a }),
+                new THREE.MeshLambertMaterial({ color: 0x6a7a8a }),
+                new THREE.MeshLambertMaterial({ color: 0x7a6a5a }),
+                new THREE.MeshLambertMaterial({ color: 0x5a6a7a })
+            ];
+
+            // Roads (grid pattern)
+            for (let i = -CITY_SIZE; i <= CITY_SIZE; i += BLOCK_SIZE) {
+                // Horizontal roads
+                const hRoad = new THREE.Mesh(new THREE.PlaneGeometry(CITY_SIZE * 2, ROAD_WIDTH), roadMat);
+                hRoad.rotation.x = -Math.PI / 2;
+                hRoad.position.set(0, 0.01, i);
+                hRoad.receiveShadow = true;
+                scene.add(hRoad);
+
+                // Vertical roads
+                const vRoad = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_WIDTH, CITY_SIZE * 2), roadMat);
+                vRoad.rotation.x = -Math.PI / 2;
+                vRoad.position.set(i, 0.01, 0);
+                vRoad.receiveShadow = true;
+                scene.add(vRoad);
+
+                // Center lines
+                for (let j = -CITY_SIZE; j < CITY_SIZE; j += 8) {
+                    const hLine = new THREE.Mesh(new THREE.PlaneGeometry(4, 0.3), lineMat);
+                    hLine.rotation.x = -Math.PI / 2;
+                    hLine.position.set(j, 0.02, i);
+                    scene.add(hLine);
+
+                    const vLine = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 4), lineMat);
+                    vLine.rotation.x = -Math.PI / 2;
+                    vLine.position.set(i, 0.02, j);
+                    scene.add(vLine);
+                }
+            }
+
+            // Buildings in blocks between roads
+            for (let x = -CITY_SIZE + BLOCK_SIZE; x < CITY_SIZE; x += BLOCK_SIZE) {
+                for (let z = -CITY_SIZE + BLOCK_SIZE; z < CITY_SIZE; z += BLOCK_SIZE) {
+                    // Skip if too close to center (spawn area)
+                    if (Math.abs(x) < 30 && Math.abs(z) < 30) continue;
+
+                    const numBuildings = Math.floor(Math.random() * 3) + 1;
+                    for (let b = 0; b < numBuildings; b++) {
+                        const w = 8 + Math.random() * 15;
+                        const d = 8 + Math.random() * 15;
+                        const h = 10 + Math.random() * 60;
+                        const ox = (Math.random() - 0.5) * (BLOCK_SIZE - ROAD_WIDTH - w - 4);
+                        const oz = (Math.random() - 0.5) * (BLOCK_SIZE - ROAD_WIDTH - d - 4);
+
+                        const geom = new THREE.BoxGeometry(w, h, d);
+                        const mat = buildingMats[Math.floor(Math.random() * buildingMats.length)];
+                        const building = new THREE.Mesh(geom, mat);
+                        building.position.set(x + ox, h / 2, z + oz);
+                        building.castShadow = true;
+                        building.receiveShadow = true;
+                        scene.add(building);
+                        buildings.push({ mesh: building, width: w, depth: d, height: h });
+
+                        // Windows (simple emissive dots at night)
+                        const windowGeom = new THREE.PlaneGeometry(w * 0.8, h * 0.8);
+                        const windowMat = new THREE.MeshBasicMaterial({
+                            color: 0xffdd88,
+                            transparent: true,
+                            opacity: 0
+                        });
+                        const windows = new THREE.Mesh(windowGeom, windowMat);
+                        windows.position.set(x + ox, h / 2, z + oz + d / 2 + 0.1);
+                        scene.add(windows);
+                        building.userData.windows = windows;
+                    }
+                }
+            }
+        }
+        createCity();
+
+        // ===== Car =====
+        const carGroup = new THREE.Group();
+
+        const bodyGeometry = new THREE.BoxGeometry(2, 0.7, 4.5);
+        const bodyMaterial = new THREE.MeshPhongMaterial({ color: 0xe74c3c, shininess: 100 });
+        const carBody = new THREE.Mesh(bodyGeometry, bodyMaterial);
+        carBody.position.y = 0.55;
+        carBody.castShadow = true;
+        carGroup.add(carBody);
+
+        const cabinGeometry = new THREE.BoxGeometry(1.6, 0.6, 1.8);
+        const cabinMaterial = new THREE.MeshPhongMaterial({ color: 0x1a1a2e, shininess: 200 });
+        const cabin = new THREE.Mesh(cabinGeometry, cabinMaterial);
+        cabin.position.set(0, 1.2, -0.3);
+        cabin.castShadow = true;
+        carGroup.add(cabin);
+
+        // Wheels
+        const wheelGeometry = new THREE.CylinderGeometry(0.45, 0.45, 0.35, 16);
+        const wheelMaterial = new THREE.MeshPhongMaterial({ color: 0x111111 });
+        const wheelPositions = [
+            [-1.15, 0.45, 1.5], [1.15, 0.45, 1.5],
+            [-1.15, 0.45, -1.5], [1.15, 0.45, -1.5]
+        ];
+        const wheels = [];
+        wheelPositions.forEach(pos => {
+            const wheel = new THREE.Mesh(wheelGeometry, wheelMaterial);
+            wheel.rotation.z = Math.PI / 2;
+            wheel.position.set(...pos);
+            wheel.castShadow = true;
+            carGroup.add(wheel);
+            wheels.push(wheel);
+        });
+
+        // Headlights (spotlights)
+        const headlightLeft = new THREE.SpotLight(0xffffee, 1, 50, Math.PI / 6, 0.5, 1);
+        headlightLeft.position.set(-0.6, 0.6, 2.3);
+        headlightLeft.target.position.set(-0.6, 0, 20);
+        carGroup.add(headlightLeft);
+        carGroup.add(headlightLeft.target);
+
+        const headlightRight = new THREE.SpotLight(0xffffee, 1, 50, Math.PI / 6, 0.5, 1);
+        headlightRight.position.set(0.6, 0.6, 2.3);
+        headlightRight.target.position.set(0.6, 0, 20);
+        carGroup.add(headlightRight);
+        carGroup.add(headlightRight.target);
+
+        // Taillights
+        const tailGeom = new THREE.SphereGeometry(0.12, 8, 8);
+        const tailMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+        const tl = new THREE.Mesh(tailGeom, tailMat);
+        tl.position.set(-0.6, 0.55, -2.26);
+        carGroup.add(tl);
+        const tr = new THREE.Mesh(tailGeom, tailMat);
+        tr.position.set(0.6, 0.55, -2.26);
+        carGroup.add(tr);
+
+        scene.add(carGroup);
+        carGroup.position.set(0, 0, 0);
+
+        // ===== Car State =====
+        const car = {
+            speed: 0,
+            maxSpeed: 80,
+            angle: 0,
+            boost: 100,
+            energy: 100,
+            element: null,
+            altitude: 0,
+            drifting: false,
+            cameraMode: 0 // 0=chase, 1=cinematic, 2=hood
+        };
+
+        // ===== Elements =====
+        const ELEMENTS = {
+            fire:      { color: 0xff6b6b, icon: '🔥', cost: 30 },
+            water:     { color: 0x4ecdc4, icon: '💧', cost: 20 },
+            earth:     { color: 0x96ceb4, icon: '🪨', cost: 25 },
+            air:       { color: 0xa8e6cf, icon: '💨', cost: 15 },
+            lightning: { color: 0xffeaa7, icon: '⚡', cost: 35 }
+        };
 
         // ===== Game State =====
         const game = {
             running: false,
             time: 0,
-            stars: [],
-            particles: [],
-            obstacles: [],
-            pickups: []
-        };
-
-        // ===== Car =====
-        const car = {
-            x: W / 2,
-            y: H * 0.8,
-            z: 0,              // 5th dimension: depth/z-axis
-            angle: 0,
-            speed: 0,
-            maxSpeed: 15,
-            boost: 100,
-            energy: 100,
-            element: null,
-            rotating: false,
-            rotationSpeed: 0,
-            trail: []
-        };
-
-        // ===== Elements =====
-        const ELEMENTS = {
-            fire:     { color: '#ff6b6b', icon: '🔥', power: 'inferno',  cost: 30 },
-            water:    { color: '#4ecdc4', icon: '💧', power: 'tidal',    cost: 20 },
-            earth:    { color: '#96ceb4', icon: '🪨', power: 'quake',    cost: 25 },
-            air:      { color: '#a8e6cf', icon: '💨', power: 'gust',     cost: 15 },
-            lightning:{ color: '#ffeaa7', icon: '⚡', power: 'storm',    cost: 35 }
+            dayTime: 12, // 0-24 hour clock
+            particles: []
         };
 
         // ===== Input =====
@@ -212,7 +364,8 @@
             if (e.code === 'Digit4') selectElement('air');
             if (e.code === 'Digit5') selectElement('lightning');
             if (e.code === 'KeyF') unleashPower();
-            if (e.code === 'Space') { car.rotating = !car.rotating; e.preventDefault(); }
+            if (e.code === 'Space') { car.drifting = !car.drifting; e.preventDefault(); }
+            if (e.code === 'KeyC') car.cameraMode = (car.cameraMode + 1) % 3;
         });
         window.addEventListener('keyup', e => { keys[e.code] = false; });
 
@@ -223,12 +376,16 @@
         document.getElementById('start-btn').addEventListener('click', () => {
             document.getElementById('title-screen').classList.add('hidden');
             game.running = true;
-            initGame();
         });
 
         function selectElement(el) {
             car.element = car.element === el ? null : el;
             updateElementUI();
+            updateCarColor();
+        }
+
+        function updateCarColor() {
+            bodyMaterial.color.setHex(car.element ? ELEMENTS[car.element].color : 0xe74c3c);
         }
 
         function updateElementUI() {
@@ -239,352 +396,323 @@
                 car.element ? ELEMENTS[car.element].icon + ' ' + car.element : 'None';
         }
 
-        // ===== Init =====
-        function initGame() {
-            game.stars = [];
-            for (let i = 0; i < 200; i++) {
-                game.stars.push({
-                    x: Math.random() * W,
-                    y: Math.random() * H,
-                    z: Math.random() * 3 + 0.5,
-                    size: Math.random() * 2 + 0.5
-                });
-            }
-            spawnObstacles();
-        }
-
-        function spawnObstacles() {
-            for (let i = 0; i < 5; i++) {
-                game.obstacles.push({
-                    x: Math.random() * (W - 100) + 50,
-                    y: -50 - Math.random() * 400,
-                    z: Math.floor(Math.random() * 3) - 1,
-                    size: 30 + Math.random() * 20,
-                    rot: Math.random() * Math.PI * 2
-                });
-            }
-        }
-
         // ===== Element Powers =====
         function unleashPower() {
             if (!car.element || car.energy < ELEMENTS[car.element].cost) return;
             const el = ELEMENTS[car.element];
             car.energy -= el.cost;
+            const carPos = carGroup.position;
 
             switch (car.element) {
                 case 'fire':
-                    for (let i = 0; i < 30; i++) {
-                        game.particles.push({
-                            x: car.x, y: car.y,
-                            vx: (Math.random() - 0.5) * 8,
-                            vy: -Math.random() * 6 - 2,
-                            life: 1, maxLife: 1,
-                            color: '#ff6b6b', size: 4 + Math.random() * 4,
-                            type: 'fire'
-                        });
-                    }
-                    car.speed = Math.min(car.maxSpeed + 5, car.speed + 8);
+                    car.speed = Math.min(car.maxSpeed + 30, car.speed + 40);
+                    spawnParticles(carPos, 0xff6b6b, 60, 'fire');
                     break;
                 case 'water':
-                    for (let i = 0; i < 20; i++) {
-                        game.particles.push({
-                            x: car.x + (Math.random() - 0.5) * 60,
-                            y: car.y,
-                            vx: (Math.random() - 0.5) * 4,
-                            vy: -Math.random() * 4,
-                            life: 1, maxLife: 1,
-                            color: '#4ecdc4', size: 3 + Math.random() * 3,
-                            type: 'water'
-                        });
-                    }
-                    car.boost = Math.min(100, car.boost + 30);
+                    car.boost = Math.min(100, car.boost + 50);
+                    spawnParticles(carPos, 0x4ecdc4, 50, 'water');
                     break;
                 case 'earth':
-                    game.obstacles.forEach(o => { o.y += 40; });
-                    for (let i = 0; i < 25; i++) {
-                        game.particles.push({
-                            x: car.x + (Math.random() - 0.5) * 100,
-                            y: car.y + 20,
-                            vx: (Math.random() - 0.5) * 6,
-                            vy: Math.random() * 3,
-                            life: 1, maxLife: 1,
-                            color: '#96ceb4', size: 5 + Math.random() * 5,
-                            type: 'earth'
-                        });
-                    }
+                    car.altitude = Math.max(0, car.altitude - 10);
+                    spawnParticles(carPos, 0x96ceb4, 50, 'earth');
                     break;
                 case 'air':
-                    car.z = Math.sin(game.time * 0.1) * 2;
-                    for (let i = 0; i < 20; i++) {
-                        game.particles.push({
-                            x: car.x + (Math.random() - 0.5) * 80,
-                            y: car.y + (Math.random() - 0.5) * 40,
-                            vx: (Math.random() - 0.5) * 10,
-                            vy: (Math.random() - 0.5) * 10,
-                            life: 1, maxLife: 1,
-                            color: '#a8e6cf', size: 2 + Math.random() * 3,
-                            type: 'air'
-                        });
-                    }
+                    car.altitude = Math.min(80, car.altitude + 15);
                     car.speed = car.maxSpeed;
+                    spawnParticles(carPos, 0xa8e6cf, 50, 'air');
                     break;
                 case 'lightning':
-                    for (let i = 0; i < 40; i++) {
-                        game.particles.push({
-                            x: car.x + (Math.random() - 0.5) * 120,
-                            y: car.y - Math.random() * 200,
-                            vx: (Math.random() - 0.5) * 3,
-                            vy: Math.random() * 8 + 4,
-                            life: 1, maxLife: 1,
-                            color: '#ffeaa7', size: 2 + Math.random() * 2,
-                            type: 'lightning'
-                        });
-                    }
-                    game.obstacles.forEach(o => { o.y += 100; });
-                    car.speed = car.maxSpeed + 3;
+                    car.speed = car.maxSpeed + 20;
+                    spawnParticles(carPos, 0xffeaa7, 80, 'lightning');
                     break;
             }
+        }
+
+        function spawnParticles(pos, color, count, type) {
+            for (let i = 0; i < count; i++) {
+                const geom = new THREE.SphereGeometry(0.15 + Math.random() * 0.25, 4, 4);
+                const mat = new THREE.MeshBasicMaterial({ color, transparent: true });
+                const particle = new THREE.Mesh(geom, mat);
+                particle.position.copy(pos);
+                particle.position.x += (Math.random() - 0.5) * 6;
+                particle.position.y += Math.random() * 3;
+                particle.position.z += (Math.random() - 0.5) * 6;
+                scene.add(particle);
+                game.particles.push({
+                    mesh: particle,
+                    vx: (Math.random() - 0.5) * 15,
+                    vy: Math.random() * 15 + (type === 'fire' ? 8 : 0),
+                    vz: (Math.random() - 0.5) * 15,
+                    life: 1,
+                    type
+                });
+            }
+        }
+
+        // ===== Collision =====
+        function checkCollisions() {
+            const carPos = carGroup.position;
+            const carRadius = 2.5;
+
+            for (const b of buildings) {
+                const bPos = b.mesh.position;
+                const dx = carPos.x - bPos.x;
+                const dz = carPos.z - bPos.z;
+                const halfW = b.width / 2 + carRadius;
+                const halfD = b.depth / 2 + carRadius;
+
+                if (Math.abs(dx) < halfW && Math.abs(dz) < halfD && carPos.y < b.height) {
+                    // Push car out
+                    const pushX = halfW - Math.abs(dx);
+                    const pushZ = halfD - Math.abs(dz);
+                    if (pushX < pushZ) {
+                        carPos.x += Math.sign(dx) * pushX;
+                    } else {
+                        carPos.z += Math.sign(dz) * pushZ;
+                    }
+                    car.speed *= 0.3;
+                }
+            }
+
+            // City bounds
+            const bound = CITY_SIZE - 10;
+            if (Math.abs(carPos.x) > bound) { carPos.x = Math.sign(carPos.x) * bound; car.speed *= 0.5; }
+            if (Math.abs(carPos.z) > bound) { carPos.z = Math.sign(carPos.z) * bound; car.speed *= 0.5; }
+        }
+
+        // ===== Day/Night Cycle =====
+        function updateDayNight(delta) {
+            game.dayTime += delta * 0.5; // full cycle in ~48 seconds
+            if (game.dayTime >= 24) game.dayTime -= 24;
+
+            const hour = game.dayTime;
+            const isDay = hour >= 6 && hour < 18;
+            const sunAngle = ((hour - 6) / 12) * Math.PI;
+
+            // Sun position
+            sunLight.position.x = Math.cos(sunAngle) * 200;
+            sunLight.position.y = Math.max(10, Math.sin(sunAngle) * 200);
+            sunLight.position.z = 100;
+
+            // Sky colors
+            if (isDay) {
+                const dayProgress = Math.sin(sunAngle);
+                skyMaterial.uniforms.topColor.value.setHSL(0.6, 0.8, 0.3 + dayProgress * 0.3);
+                skyMaterial.uniforms.bottomColor.value.setHSL(0.55, 0.5, 0.6 + dayProgress * 0.2);
+                sunLight.intensity = 0.5 + dayProgress * 0.8;
+                ambientLight.intensity = 0.3 + dayProgress * 0.3;
+                scene.fog.color.setHSL(0.55, 0.4, 0.6 + dayProgress * 0.2);
+            } else {
+                skyMaterial.uniforms.topColor.value.setHex(0x0a0a2a);
+                skyMaterial.uniforms.bottomColor.value.setHex(0x1a1a3a);
+                sunLight.intensity = 0.1;
+                ambientLight.intensity = 0.15;
+                scene.fog.color.setHex(0x1a1a3a);
+            }
+
+            // Building windows at night
+            const nightOpacity = isDay ? 0 : 0.8;
+            buildings.forEach(b => {
+                if (b.mesh.userData.windows) {
+                    b.mesh.userData.windows.material.opacity = nightOpacity;
+                }
+            });
+
+            // Headlights at night
+            const headlightIntensity = isDay ? 0.3 : 1.5;
+            headlightLeft.intensity = headlightIntensity;
+            headlightRight.intensity = headlightIntensity;
+
+            // Clock display
+            const h = Math.floor(hour);
+            const m = Math.floor((hour - h) * 60);
+            document.getElementById('clock').textContent =
+                String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
         }
 
         // ===== Update =====
-        function update() {
-            game.time += 0.016;
+        function update(delta) {
+            game.time += delta;
 
-            // Star field (3D starfield effect)
-            game.stars.forEach(s => {
-                s.y += s.z * (1 + car.speed * 0.3);
-                if (s.y > H) { s.y = 0; s.x = Math.random() * W; }
-            });
+            // Acceleration
+            const accel = 40;
+            if (keys['KeyW']) car.speed += accel * delta;
+            if (keys['KeyS']) car.speed -= accel * delta * 1.5;
+            car.speed *= 0.995;
+            const boostActive = keys['ShiftLeft'] && car.boost > 0 && car.speed > 0;
+            car.speed = Math.max(0, Math.min(car.maxSpeed + (boostActive ? 40 : 0), car.speed));
 
-            // Car movement — 5 degrees of freedom
-            const accel = 0.5;
-            const friction = 0.98;
-
-            if (keys['KeyW']) car.speed += accel;
-            if (keys['KeyS']) car.speed -= accel;
-            car.speed *= friction;
-            car.speed = Math.max(-5, Math.min(car.maxSpeed + (car.boost > 0 && keys['ShiftLeft'] ? 10 : 0), car.speed));
-
-            if (keys['ShiftLeft'] && car.boost > 0 && car.speed > 0) {
-                car.boost -= 0.5;
-                car.speed += 0.3;
+            // Boost
+            if (boostActive) {
+                car.boost -= 30 * delta;
             } else {
-                car.boost = Math.min(100, car.boost + 0.1);
+                car.boost = Math.min(100, car.boost + 12 * delta);
             }
 
-            // Steering (A/D) — affected by z-dimension
-            const steerPower = 0.05 + Math.abs(car.z) * 0.02;
-            if (keys['KeyA']) car.angle -= steerPower;
-            if (keys['KeyD']) car.angle += steerPower;
+            // Steering (speed-sensitive)
+            const speedFactor = Math.min(car.speed / 30, 1);
+            const steerSpeed = 2.5 * delta * (0.3 + speedFactor * 0.7);
+            if (keys['KeyA']) car.angle += steerSpeed;
+            if (keys['KeyD']) car.angle -= steerSpeed;
 
-            // Z-dimension shift (Q/E)
-            if (keys['KeyQ']) car.z -= 0.03;
-            if (keys['KeyE']) car.z += 0.03;
-            car.z = Math.max(-2, Math.min(2, car.z));
-
-            // Rotation (Space toggles)
-            if (car.rotating) {
-                car.rotationSpeed += 0.02;
-                car.angle += car.rotationSpeed;
-            } else {
-                car.rotationSpeed *= 0.95;
+            // Drift
+            if (car.drifting && car.speed > 20) {
+                car.angle += Math.sin(game.time * 10) * 0.02;
             }
+
+            // Altitude
+            if (keys['KeyQ']) car.altitude += 15 * delta;
+            if (keys['KeyE']) car.altitude -= 15 * delta;
+            car.altitude = Math.max(0, Math.min(100, car.altitude));
+
+            // Wheel rotation
+            const wheelRotSpeed = car.speed * delta * 2;
+            wheels.forEach(w => { w.rotation.x += wheelRotSpeed; });
 
             // Apply movement
-            car.x += Math.sin(car.angle) * car.speed * 0.3;
-            car.y -= Math.cos(car.angle) * car.speed * 0.2;
+            carGroup.rotation.y = car.angle;
+            const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), car.angle);
+            carGroup.position.add(forward.multiplyScalar(car.speed * delta));
+            carGroup.position.y = car.altitude;
 
-            // Bounce off walls
-            if (car.x < 30) { car.x = 30; car.angle = -car.angle; }
-            if (car.x > W - 30) { car.x = W - 30; car.angle = -car.angle; }
-            if (car.y < 50) { car.y = 50; }
-            if (car.y > H - 80) { car.y = H - 80; }
+            // Tilt on turns
+            const targetTilt = (keys['KeyA'] ? 0.1 : keys['KeyD'] ? -0.1 : 0) * speedFactor;
+            carGroup.rotation.z += (targetTilt - carGroup.rotation.z) * 0.1;
+
+            // Collisions
+            if (car.altitude < 5) checkCollisions();
 
             // Energy regen
-            car.energy = Math.min(100, car.energy + 0.2);
-
-            // Trail
-            car.trail.push({ x: car.x, y: car.y, z: car.z, angle: car.angle, life: 1 });
-            if (car.trail.length > 20) car.trail.shift();
-            car.trail.forEach(t => t.life -= 0.05);
-
-            // Obstacles
-            game.obstacles.forEach(o => {
-                o.y += 1 + car.speed * 0.3;
-                o.rot += 0.01;
-                if (o.y > H + 50) o.y = -50;
-            });
+            car.energy = Math.min(100, car.energy + 18 * delta);
 
             // Particles
             game.particles = game.particles.filter(p => {
-                p.x += p.vx;
-                p.y += p.vy;
-                p.life -= 0.03;
-                if (p.type === 'fire') p.vy -= 0.1;
-                if (p.type === 'earth') p.vy += 0.2;
-                return p.life > 0;
+                p.mesh.position.x += p.vx * delta;
+                p.mesh.position.y += p.vy * delta;
+                p.mesh.position.z += p.vz * delta;
+                if (p.type === 'fire') p.vy -= 20 * delta;
+                if (p.type === 'earth') p.vy -= 30 * delta;
+                if (p.type === 'water') p.vy -= 15 * delta;
+                p.life -= delta * 0.7;
+                p.mesh.material.opacity = p.life;
+                p.mesh.scale.setScalar(Math.max(0.01, p.life));
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    p.mesh.geometry.dispose();
+                    p.mesh.material.dispose();
+                    return false;
+                }
+                return true;
             });
+
+            // Day/night
+            updateDayNight(delta);
 
             // HUD
-            document.getElementById('speed').textContent = Math.round(Math.abs(car.speed) * 12);
-            document.getElementById('dimz').textContent = car.z.toFixed(1);
+            document.getElementById('speed').textContent = Math.round(car.speed * 3.6);
+            document.getElementById('altitude').textContent = car.altitude.toFixed(1);
             document.getElementById('boost').textContent = Math.round(car.boost);
             document.getElementById('energy').textContent = Math.round(car.energy);
+
+            // Minimap
+            drawMinimap();
         }
 
-        // ===== Render =====
-        function render() {
-            // Background gradient based on z-dimension
-            const hue = 220 + car.z * 30;
-            const grad = ctx.createLinearGradient(0, 0, 0, H);
-            grad.addColorStop(0, `hsl(${hue}, 40%, 8%)`);
-            grad.addColorStop(1, `hsl(${hue}, 30%, 15%)`);
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, W, H);
+        // ===== Camera =====
+        function updateCamera(delta) {
+            const carPos = carGroup.position;
+            const carRot = carGroup.rotation.y;
 
-            // Stars
-            game.stars.forEach(s => {
-                const alpha = s.z / 3;
-                ctx.fillStyle = `rgba(255,255,255,${alpha})`;
-                ctx.beginPath();
-                ctx.arc(s.x, s.y, s.size * s.z, 0, Math.PI * 2);
-                ctx.fill();
-            });
-
-            // Grid floor (perspective based on z)
-            ctx.strokeStyle = `rgba(100,100,200,${0.1 + Math.abs(car.z) * 0.05})`;
-            ctx.lineWidth = 1;
-            const gridOffset = (car.y * 0.5) % 40;
-            for (let i = -10; i < 30; i++) {
-                const y = i * 40 + gridOffset;
-                ctx.beginPath();
-                ctx.moveTo(0, y);
-                ctx.lineTo(W, y);
-                ctx.stroke();
+            if (car.cameraMode === 0) {
+                // Chase camera
+                const offset = new THREE.Vector3(0, 6, -12);
+                offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), carRot);
+                const desired = carPos.clone().add(offset);
+                camera.position.lerp(desired, 0.08);
+                camera.lookAt(carPos.x, carPos.y + 1.5, carPos.z);
+            } else if (car.cameraMode === 1) {
+                // Cinematic (side angle)
+                const offset = new THREE.Vector3(15, 8, 0);
+                offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), carRot + Math.PI / 4);
+                const desired = carPos.clone().add(offset);
+                camera.position.lerp(desired, 0.05);
+                camera.lookAt(carPos.x, carPos.y + 1, carPos.z);
+            } else {
+                // Hood camera
+                const offset = new THREE.Vector3(0, 1.8, 1.5);
+                offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), carRot);
+                camera.position.copy(carPos).add(offset);
+                const lookAt = new THREE.Vector3(0, 0, 20).applyAxisAngle(new THREE.Vector3(0, 1, 0), carRot);
+                camera.lookAt(carPos.x + lookAt.x, carPos.y + lookAt.y, carPos.z + lookAt.z);
             }
-            for (let i = 0; i <= 20; i++) {
-                const x = i * 50;
-                ctx.beginPath();
-                ctx.moveTo(x, 0);
-                ctx.lineTo(x + car.z * 50, H);
-                ctx.stroke();
+        }
+
+        // ===== Minimap =====
+        const minimapCanvas = document.getElementById('minimap');
+        const mmCtx = minimapCanvas.getContext('2d');
+        function drawMinimap() {
+            mmCtx.fillStyle = 'rgba(20,20,30,0.9)';
+            mmCtx.fillRect(0, 0, 150, 150);
+
+            const scale = 150 / (CITY_SIZE * 2);
+            const carX = carGroup.position.x;
+            const carZ = carGroup.position.z;
+
+            // Roads
+            mmCtx.strokeStyle = '#444';
+            mmCtx.lineWidth = 2;
+            for (let i = -CITY_SIZE; i <= CITY_SIZE; i += BLOCK_SIZE) {
+                mmCtx.beginPath();
+                mmCtx.moveTo(75 + i * scale, 0);
+                mmCtx.lineTo(75 + i * scale, 150);
+                mmCtx.stroke();
+                mmCtx.beginPath();
+                mmCtx.moveTo(0, 75 + i * scale);
+                mmCtx.lineTo(150, 75 + i * scale);
+                mmCtx.stroke();
             }
 
-            // Obstacles
-            game.obstacles.forEach(o => {
-                ctx.save();
-                ctx.translate(o.x, o.y);
-                ctx.rotate(o.rot);
-                const scale = 1 + o.z * 0.3;
-                ctx.fillStyle = o.z === 0 ? '#554' : o.z < 0 ? '#445' : '#455';
-                ctx.fillRect(-o.size/2 * scale, -o.size/2 * scale, o.size * scale, o.size * scale);
-                ctx.strokeStyle = '#888';
-                ctx.strokeRect(-o.size/2 * scale, -o.size/2 * scale, o.size * scale, o.size * scale);
-                ctx.restore();
-            });
-
-            // Car trail
-            car.trail.forEach((t, i) => {
-                if (t.life <= 0) return;
-                const alpha = t.life * 0.3;
-                const elColor = car.element ? ELEMENTS[car.element].color : '#888';
-                ctx.fillStyle = elColor.replace(')', `,${alpha})`).replace('rgb', 'rgba');
-                if (elColor.startsWith('#')) {
-                    ctx.globalAlpha = alpha;
-                    ctx.fillStyle = elColor;
-                }
-                ctx.beginPath();
-                ctx.arc(t.x, t.y, 10 * t.life, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.globalAlpha = 1;
+            // Buildings
+            mmCtx.fillStyle = '#666';
+            buildings.forEach(b => {
+                const bx = 75 + b.mesh.position.x * scale;
+                const bz = 75 + b.mesh.position.z * scale;
+                mmCtx.fillRect(bx - b.width * scale / 2, bz - b.depth * scale / 2, b.width * scale, b.depth * scale);
             });
 
             // Car
-            ctx.save();
-            ctx.translate(car.x, car.y);
-            ctx.rotate(car.angle);
-            const carScale = 1 + car.z * 0.2;
-            ctx.scale(carScale, carScale);
-
-            // Car shadow/glow based on element
-            if (car.element) {
-                ctx.shadowColor = ELEMENTS[car.element].color;
-                ctx.shadowBlur = 20;
-            }
-
-            // Car body
-            ctx.fillStyle = car.element ? ELEMENTS[car.element].color : '#e74c3c';
-            ctx.beginPath();
-            ctx.moveTo(0, -25);
-            ctx.lineTo(-15, 15);
-            ctx.lineTo(-10, 20);
-            ctx.lineTo(10, 20);
-            ctx.lineTo(15, 15);
-            ctx.closePath();
-            ctx.fill();
-
-            // Windshield
-            ctx.fillStyle = '#1a1a2e';
-            ctx.beginPath();
-            ctx.moveTo(0, -15);
-            ctx.lineTo(-8, 5);
-            ctx.lineTo(8, 5);
-            ctx.closePath();
-            ctx.fill();
-
-            // Wheels
-            ctx.fillStyle = '#222';
-            ctx.fillRect(-18, -10, 6, 12);
-            ctx.fillRect(12, -10, 6, 12);
-            ctx.fillRect(-18, 8, 6, 12);
-            ctx.fillRect(12, 8, 6, 12);
-
-            ctx.restore();
-
-            // Z-dimension indicator
-            ctx.strokeStyle = `rgba(255,255,255,${0.3 + Math.abs(car.z) * 0.2})`;
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(car.x, car.y, 35 + car.z * 10, 0, Math.PI * 2);
-            ctx.stroke();
-
-            // Particles
-            game.particles.forEach(p => {
-                ctx.globalAlpha = p.life;
-                ctx.fillStyle = p.color;
-                if (p.type === 'lightning') {
-                    ctx.fillRect(p.x, p.y, p.size, p.size * 3);
-                } else {
-                    ctx.beginPath();
-                    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-                ctx.globalAlpha = 1;
-            });
-
-            // Speed lines
-            if (car.speed > 8) {
-                ctx.strokeStyle = `rgba(255,255,255,${(car.speed - 8) * 0.03})`;
-                ctx.lineWidth = 1;
-                for (let i = 0; i < 10; i++) {
-                    const x = Math.random() * W;
-                    ctx.beginPath();
-                    ctx.moveTo(x, 0);
-                    ctx.lineTo(x, H * 0.3);
-                    ctx.stroke();
-                }
-            }
+            mmCtx.save();
+            mmCtx.translate(75 + carX * scale, 75 + carZ * scale);
+            mmCtx.rotate(-car.angle);
+            mmCtx.fillStyle = car.element ? '#' + ELEMENTS[car.element].color.toString(16).padStart(6, '0') : '#e74c3c';
+            mmCtx.beginPath();
+            mmCtx.moveTo(0, -6);
+            mmCtx.lineTo(-4, 4);
+            mmCtx.lineTo(4, 4);
+            mmCtx.closePath();
+            mmCtx.fill();
+            mmCtx.restore();
         }
+
+        // ===== Resize =====
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
 
         // ===== Game Loop =====
-        function loop() {
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = Math.min(clock.getDelta(), 0.1);
             if (game.running) {
-                update();
-                render();
+                update(delta);
+                updateCamera(delta);
             }
-            requestAnimationFrame(loop);
+            renderer.render(scene, camera);
         }
-        loop();
+        animate();
     </script>
 </body>
 </html>
